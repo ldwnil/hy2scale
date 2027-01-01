@@ -19,7 +19,9 @@ func (a *App) dialDirect(ctx context.Context, network, addr string) (net.Conn, e
 	if c, ok, err := a.answerExitDNS(ctx, network, addr); ok {
 		return c, err
 	}
-	c, err := a.ifaces.Dial(ctx, network, addr)
+	capture := a.PolicyCaptureStatus()
+	mark := capture.Local.Active || capture.Forward.Active
+	c, err := a.ifaces.DialWithSystemMark(ctx, network, addr, mark)
 	if af := audit.FromContext(ctx); af != nil {
 		switch {
 		case err == nil:
@@ -54,9 +56,8 @@ func (a *App) SetEgress(e EgressConfig) error {
 	}
 	switch e.Mode {
 	case "system":
-		if e.IPv4 != "" || e.IPv6 != "" {
-			return fmt.Errorf("system egress cannot name interfaces")
-		}
+		e.IPv4 = ""
+		e.IPv6 = ""
 	case "pinned":
 	default:
 		return fmt.Errorf("unknown egress mode %q", e.Mode)

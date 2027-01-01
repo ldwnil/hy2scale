@@ -183,6 +183,12 @@ func FamilyNet(network string, fam int) string {
 // "tcp" or "udp". The restrictions carried by ctx (proto.RestrictFrom)
 // apply to the address actually dialled.
 func (m *Manager) Dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	return m.DialWithSystemMark(ctx, network, addr, true)
+}
+
+// DialWithSystemMark dials through the configured egress. systemMark controls
+// SO_MARK only for system-mode sockets; pinned egresses keep their normal mark.
+func (m *Manager) DialWithSystemMark(ctx context.Context, network, addr string, systemMark bool) (net.Conn, error) {
 	set := m.egress.Load()
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -204,7 +210,10 @@ func (m *Manager) Dial(ctx context.Context, network, addr string) (net.Conn, err
 				return nil, err
 			}
 		}
-		return PlainDialCtl(ctx, network, addr, m.targetControl(ctx))
+		if systemMark {
+			return PlainDialCtl(ctx, network, addr, m.targetControl(ctx))
+		}
+		return PlainDialUnmarkedCtl(ctx, network, addr, m.targetControl(ctx))
 	}
 	if ip, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
 		ip = ip.Unmap()
@@ -374,6 +383,16 @@ func PlainDial(ctx context.Context, network, addr string) (net.Conn, error) {
 // PlainDialCtl: PlainDial with a socket Control hook (nil = none).
 func PlainDialCtl(ctx context.Context, network, addr string, ctl func(string, string, syscall.RawConn) error) (net.Conn, error) {
 	d := net.Dialer{Timeout: 10 * time.Second, Control: sockmark.Chain(ctl)}
+	if strings.HasPrefix(network, "udp") {
+		d.Timeout = 5 * time.Second
+	}
+	return d.DialContext(ctx, network, addr)
+}
+
+// PlainDialUnmarkedCtl matches a default Xray freedom dial: it leaves route
+// and source selection to the kernel without setting SO_MARK.
+func PlainDialUnmarkedCtl(ctx context.Context, network, addr string, ctl func(string, string, syscall.RawConn) error) (net.Conn, error) {
+	d := net.Dialer{Timeout: 10 * time.Second, Control: ctl}
 	if strings.HasPrefix(network, "udp") {
 		d.Timeout = 5 * time.Second
 	}
