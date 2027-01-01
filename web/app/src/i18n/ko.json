@@ -488,6 +488,8 @@
   "ikev2.poolRequired": "주소 풀은 필수입니다",
   "ikev2.certRequired": "MSCHAPv2 모드에는 인증서가 필요합니다",
   "ikev2.pskRequired": "사전 공유 키는 필수입니다",
+  "ikev2.ipv6": "로컬 IPv6 할당",
+  "ikev2.pool6Required": "IPv6을 활성화하면 IPv6 주소 풀을 입력해야 합니다",
   "ikev2.pool6": "IPv6 주소 풀 (CIDR)",
   "l2tp.poolPskRequired": "주소 풀과 PSK가 필요합니다",
   "proxies.openvpn": "OpenVPN",

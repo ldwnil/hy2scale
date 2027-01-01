@@ -271,7 +271,7 @@ func (s *Server) getIKEv2Config(w http.ResponseWriter, r *http.Request) {
 		result["enabled"] = cfg.IKEv2.Enabled
 		result["mode"] = cfg.IKEv2.Mode
 		result["pool"] = cfg.IKEv2.Pool
-		result["pool6"] = orDefault(cfg.IKEv2.Pool6, app.DefaultIKEv2Pool6)
+		result["pool6"] = strings.TrimSpace(cfg.IKEv2.Pool6)
 		result["cert_id"] = cfg.IKEv2.CertID
 		result["psk"] = cfg.IKEv2.PSK
 		result["local_id"] = cfg.IKEv2.LocalID
@@ -289,7 +289,7 @@ func (s *Server) getIKEv2Config(w http.ResponseWriter, r *http.Request) {
 		result["enabled"] = false
 		result["mode"] = "mschapv2"
 		result["pool"] = "192.168.26.1/24"
-		result["pool6"] = app.DefaultIKEv2Pool6
+		result["pool6"] = ""
 		result["cert_id"] = ""
 		result["psk"] = ""
 		result["local_id"] = nodeID

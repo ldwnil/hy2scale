@@ -488,6 +488,8 @@
   "ikev2.poolRequired": "Address pool required",
   "ikev2.certRequired": "Certificate required for MSCHAPv2 mode",
   "ikev2.pskRequired": "Pre-shared key required",
+  "ikev2.ipv6": "Assign IPv6 locally",
+  "ikev2.pool6Required": "IPv6 pool required when IPv6 is enabled",
   "ikev2.pool6": "IPv6 Pool (CIDR)",
   "l2tp.poolPskRequired": "Pool and PSK required",
   "proxies.openvpn": "OpenVPN",

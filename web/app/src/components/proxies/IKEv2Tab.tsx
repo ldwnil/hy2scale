@@ -22,6 +22,7 @@ export default function IKEv2Tab() {
   const [mode, setMode] = useState<'mschapv2' | 'psk'>('mschapv2');
   const [pool, setPool] = useState('');
   const [pool6, setPool6] = useState('');
+  const [ipv6Enabled, setIpv6Enabled] = useState(false);
   const [certId, setCertId] = useState('');
   const [psk, setPsk] = useState('');
   const [pskUserMode, setPskUserMode] = useState(false);
@@ -39,6 +40,7 @@ export default function IKEv2Tab() {
       setMode(ikev2.mode || 'mschapv2');
       setPool(ikev2.pool || '');
       setPool6(ikev2.pool6 || '');
+      setIpv6Enabled(!!ikev2.pool6);
       setCertId(ikev2.cert_id || '');
       setPsk(ikev2.psk || '');
       setPskUserMode(!!ikev2.psk_user_mode);
@@ -47,10 +49,11 @@ export default function IKEv2Tab() {
       setExitPath(apiToExitPath(ikev2.default_exit, ikev2.default_exit_paths, ikev2.default_exit_mode, ikev2.default_exit_quality, ikev2.default_exit_iface, ikev2.default_exit_expand));
       setExitPolicy(ikev2.default_exit_policy || '');
     }
-  }, { enabled, mode, pool, pool6, certId, psk, pskUserMode, localId, mtu, exitPath, exitPolicy });
+  }, { enabled, mode, pool, pool6, ipv6Enabled, certId, psk, pskUserMode, localId, mtu, exitPath, exitPolicy });
 
   const handleSave = async () => {
     if (!pool) { toast.error(t('ikev2.poolRequired')); return; }
+    if (ipv6Enabled && !pool6.trim()) { toast.error(t('ikev2.pool6Required')); return; }
     if (mode === 'mschapv2' && !certId) { toast.error(t('ikev2.certRequired')); return; }
     if (mode === 'psk' && !psk) { toast.error(t('ikev2.pskRequired')); return; }
 
@@ -58,7 +61,7 @@ export default function IKEv2Tab() {
     try {
       const exitData = mode === 'psk' ? exitPathToApi(exitPath) : {};
       await api.updateIKEv2({
-        enabled, mode, pool, pool6: pool6.trim(), cert_id: certId, psk, local_id: localId, psk_user_mode: pskUserMode,
+        enabled, mode, pool, pool6: ipv6Enabled ? pool6.trim() : '', cert_id: certId, psk, local_id: localId, psk_user_mode: pskUserMode,
         mtu: parseInt(mtu) || 1400,
         default_exit: (exitData as any).exit_via || '',
         default_exit_paths: (exitData as any).exit_paths,
@@ -115,9 +118,16 @@ export default function IKEv2Tab() {
           <Input value={pool} onChange={(e) => setPool(e.target.value)} placeholder="192.168.26.1/24" />
         </FormGroup>
 
-        <FormGroup label={t('ikev2.pool6')}>
-          <Input value={pool6} onChange={(e) => setPool6(e.target.value)} placeholder="fd00:10:10::1/64" />
-        </FormGroup>
+        <FormGrid>
+          <FormGroup label={t('ikev2.ipv6')}>
+            <Toggle checked={ipv6Enabled} onChange={(e) => setIpv6Enabled(e.target.checked)} data-testid="ikev2-ipv6-enabled" />
+          </FormGroup>
+          {ipv6Enabled && (
+            <FormGroup label={t('ikev2.pool6')}>
+              <Input value={pool6} onChange={(e) => setPool6(e.target.value)} placeholder="fd00:10:10::1/64" />
+            </FormGroup>
+          )}
+        </FormGrid>
 
         <FormGroup label={t('ikev2.mtu')}>
           <Input type="number" value={mtu} onChange={(e) => setMtu(e.target.value)} placeholder="1400" />

@@ -53,7 +53,8 @@ type Config struct {
 	EAPServerName string
 
 	// LocalTS / RemoteTS are the traffic selectors this server offers. If empty,
-	// a permissive 0.0.0.0/0 all-ports selector is used.
+	// IPv4 is offered; IPv6 is added when Pool6 is configured.
+	Pool6   string
 	LocalTS  []payload.TrafficSelector
 	RemoteTS []payload.TrafficSelector
 
@@ -224,10 +225,16 @@ func NewServer(cfg Config) (*Server, error) {
 		cfg.Port4500 = 4500
 	}
 	if len(cfg.LocalTS) == 0 {
-		cfg.LocalTS = []payload.TrafficSelector{allTrafficV4(), allTrafficV6()}
+		cfg.LocalTS = []payload.TrafficSelector{allTrafficV4()}
+		if cfg.Pool6 != "" {
+			cfg.LocalTS = append(cfg.LocalTS, allTrafficV6())
+		}
 	}
 	if len(cfg.RemoteTS) == 0 {
-		cfg.RemoteTS = []payload.TrafficSelector{allTrafficV4(), allTrafficV6()}
+		cfg.RemoteTS = []payload.TrafficSelector{allTrafficV4()}
+		if cfg.Pool6 != "" {
+			cfg.RemoteTS = append(cfg.RemoteTS, allTrafficV6())
+		}
 	}
 
 	// Bind the sockets eagerly so a returned server is already listening: this

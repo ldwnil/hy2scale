@@ -41,8 +41,7 @@ type ServerConfig struct {
 	// Pool is the internal IPv4 address pool handed to clients in CIDR form
 	// (default 10.10.10.0/24). Its first host is the server's tunnel address.
 	Pool string
-	// Pool6 is the internal IPv6 address pool (default fd00:10:10::/64). When set,
-	// clients are assigned an IPv6 address as well (dual-stack) via config mode.
+	// Pool6 is the internal IPv6 address pool. Empty leaves the IKEv2 tunnel IPv4-only.
 	Pool6 string
 	// DNS servers pushed to clients via config mode.
 	DNS []net.IP
@@ -140,7 +139,7 @@ type Server struct {
 	pump  *dataplane.Pump
 	tun   dataplane.Device
 	pool  *dataplane.AddrPool
-	pool6 *dataplane.AddrPool6 // always set: Pool6 defaults, so every server is dual-stack
+	pool6 *dataplane.AddrPool6 // nil when the IKEv2 tunnel is IPv4-only
 
 	gateway  net.IP
 	gateway6 netip.Addr
@@ -199,13 +198,13 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		return nil, fmt.Errorf("ikev2: address pool: %w", err)
 	}
 
-	pool6CIDR := cfg.Pool6
-	if pool6CIDR == "" {
-		pool6CIDR = "fd00:10:10::/64"
-	}
-	pool6, gateway6, err := dataplane.NewAddrPool6(pool6CIDR)
-	if err != nil {
-		return nil, fmt.Errorf("ikev2: IPv6 address pool: %w", err)
+	var pool6 *dataplane.AddrPool6
+	var gateway6 netip.Addr
+	if strings.TrimSpace(cfg.Pool6) != "" {
+		pool6, gateway6, err = dataplane.NewAddrPool6(strings.TrimSpace(cfg.Pool6))
+		if err != nil {
+			return nil, fmt.Errorf("ikev2: IPv6 address pool: %w", err)
+		}
 	}
 
 	var eapLookup eap.CredentialLookup
@@ -241,6 +240,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		Port4500:               cfg.Port4500,
 		PSK:                    []byte(cfg.PSK),
 		LocalID:                parseIdentity(cfg.LocalID),
+		Pool6:                  cfg.Pool6,
 		PublicIP:               cfg.PublicIP,
 		ServerCert:             serverCert,
 		GetServerCert:          cfg.GetCertificate,
@@ -267,7 +267,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 			// lease is legal, breaks libreswan, and leaks an address per
 			// IPv4-only client. See ike.AddressRequest. A v6 exhaustion stays
 			// non-fatal — the client still gets a working IPv4-only tunnel.
-			if want.IP6 {
+			if want.IP6 && pool6 != nil {
 				if ip6, a6err := pool6.Allocate(); a6err == nil {
 					a.IP6 = net.IP(ip6.AsSlice())
 					a.Prefix6 = pool6.Bits()
@@ -280,7 +280,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		},
 		ReleaseAddr: func(a ike.Assignment) {
 			pool.Release(a.IP4)
-			if a.IP6 != nil {
+			if a.IP6 != nil && pool6 != nil {
 				if ip6, ok := netip.AddrFromSlice(a.IP6); ok {
 					pool6.Release(ip6)
 				}
@@ -440,7 +440,7 @@ func init() {
 		{Key: OptServerPSK, Kind: client.OptStr, Required: true, Secret: true, Generate: "psk", Help: "pre-shared key"},
 		{Key: OptServerIdentity, Kind: client.OptStr, Required: true, Help: "local identity (FQDN or IP address) presented to clients"},
 		{Key: OptServerPool, Kind: client.OptCIDR, Default: "10.10.10.0/24", Help: "internal address pool handed to clients (default 10.10.10.0/24)"},
-		{Key: OptServerPool6, Kind: client.OptCIDR, Default: "fd00:10:10::/64", Help: "internal IPv6 address pool, CIDR"},
+		{Key: OptServerPool6, Kind: client.OptCIDR, Help: "internal IPv6 address pool, CIDR (empty leaves the tunnel IPv4-only)"},
 		{Key: OptServerDNS, Kind: client.OptCommaList, Help: "comma-separated DNS servers pushed to clients"},
 		client.TUNOpt(OptServerTUN),
 		{Key: OptServerEAPUsers, Kind: client.OptFilePath, Help: "path to a username:password file enabling EAP-MSCHAPv2 auth"},
