@@ -48,7 +48,9 @@ func (a *App) refreshEgress() { a.ifaces.SetEgress(a.store.Get().Egress) }
 // SetEgress selects the egress interfaces ("" = family not provided).
 func (a *App) SetEgress(e EgressConfig) error {
 	if e.Mode == "" {
-		e.Mode = "pinned"
+		e.Mode = "system"
+		e.IPv4 = ""
+		e.IPv6 = ""
 	}
 	switch e.Mode {
 	case "system":
@@ -94,6 +96,10 @@ func (a *App) initEgress(ctx context.Context) {
 	}
 	a.store.Update(func(c *Config) {
 		if c.Egress == nil {
+			c.Egress = &EgressConfig{Mode: "system"}
+		} else if c.Egress.Mode == "" {
+			// Upgrade pre-mode egress values. They represented an
+			// automatically inferred NIC, not an explicit administrator choice.
 			c.Egress = &EgressConfig{Mode: "system"}
 		}
 	})

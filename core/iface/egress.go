@@ -59,7 +59,12 @@ func (m *Manager) Selection() EgressConfig {
 	if e != nil {
 		c := *e
 		if c.Mode == "" {
-			c.Mode = "pinned"
+			// Config files from before mode existed stored only an inferred
+			// interface name. They are migrated to system routing so a stale
+			// uplink is never pinned without an explicit pinned selection.
+			c.Mode = "system"
+			c.IPv4 = ""
+			c.IPv6 = ""
 		}
 		return c
 	}
@@ -71,6 +76,11 @@ func (m *Manager) Selection() EgressConfig {
 func (m *Manager) SetEgress(e *EgressConfig) {
 	if e != nil {
 		c := *e
+		if c.Mode == "" {
+			c.Mode = "system"
+			c.IPv4 = ""
+			c.IPv6 = ""
+		}
 		e = &c
 	}
 	m.mu.Lock()
@@ -85,7 +95,7 @@ func (m *Manager) refreshEgress() {
 	sel := m.sel
 	m.mu.Unlock()
 	set := &egressSet{legacy: sel == nil}
-	if sel != nil && sel.Mode == "system" {
+	if sel != nil && (sel.Mode == "system" || sel.Mode == "") {
 		set.system = true
 	}
 	if sel != nil && sel.Mode != "system" {
