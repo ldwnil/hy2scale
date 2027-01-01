@@ -594,7 +594,7 @@ export interface IfaceEntry {
   rx_bytes: number;
   tx_bytes: number;
 }
-export interface Egress { ipv4: string; ipv6: string }
+export interface Egress { mode?: 'system' | 'pinned'; ipv4: string; ipv6: string }
 export interface InterfacesResponse {
   capability: { children: boolean; reason: string };
   egress: Egress;

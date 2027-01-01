@@ -41,9 +41,10 @@ type IfaceFamily struct {
 	ClientID string   `yaml:"client_id,omitempty" json:"client_id,omitempty"`
 }
 
-// EgressConfig names the interface direct IPv4 / IPv6 flows leave through
-// ("" = that family is not provided).
+// EgressConfig controls how direct IPv4 / IPv6 flows leave this node.
+// "system" follows the kernel routes; "pinned" keeps a selected interface.
 type EgressConfig struct {
+	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
 	IPv4 string `yaml:"ipv4" json:"ipv4"`
 	IPv6 string `yaml:"ipv6" json:"ipv6"`
 }

@@ -39,6 +39,7 @@ type egressPort struct {
 // was ever made (the system routes everything, as before 1.4.0).
 type egressSet struct {
 	legacy bool
+	system bool
 	v4, v6 *egressPort
 }
 
@@ -56,9 +57,13 @@ func (m *Manager) Selection() EgressConfig {
 	e := m.sel
 	m.mu.Unlock()
 	if e != nil {
-		return *e
+		c := *e
+		if c.Mode == "" {
+			c.Mode = "pinned"
+		}
+		return c
 	}
-	return EgressConfig{IPv4: DefaultRouteIface(4), IPv6: DefaultRouteIface(6)}
+	return EgressConfig{Mode: "system"}
 }
 
 // SetEgress installs the egress selection (nil = none yet: the system
@@ -80,7 +85,10 @@ func (m *Manager) refreshEgress() {
 	sel := m.sel
 	m.mu.Unlock()
 	set := &egressSet{legacy: sel == nil}
-	if sel != nil {
+	if sel != nil && sel.Mode == "system" {
+		set.system = true
+	}
+	if sel != nil && sel.Mode != "system" {
 		set.v4 = m.makePort(sel.IPv4, 4)
 		set.v6 = m.makePort(sel.IPv6, 6)
 	}
@@ -180,7 +188,12 @@ func (m *Manager) Dial(ctx context.Context, network, addr string) (net.Conn, err
 	if proto.EchoFrom(ctx) {
 		return m.echo(ctx, set, addr)
 	}
-	if set == nil || set.legacy {
+	if set == nil || set.legacy || set.system {
+		if ip, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
+			if err := m.checkTarget(ctx, ip.Unmap()); err != nil {
+				return nil, err
+			}
+		}
 		return PlainDialCtl(ctx, network, addr, m.targetControl(ctx))
 	}
 	if ip, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
