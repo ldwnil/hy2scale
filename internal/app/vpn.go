@@ -41,7 +41,7 @@ type IKEv2Config struct {
 	Enabled           bool     `yaml:"enabled" json:"enabled"`
 	Mode              string   `yaml:"mode" json:"mode"`                                                 // "mschapv2" or "psk"
 	Pool              string   `yaml:"pool" json:"pool"`                                                 // e.g. "10.10.10.1/24"
-	Pool6             string   `yaml:"pool6,omitempty" json:"pool6"`                                     // IPv6 pool, e.g. "fd00:10:10::1/64"; "" = IPv4-only
+	Pool6             string   `yaml:"pool6,omitempty" json:"pool6"`                                     // IPv6 pool, e.g. "fd00:10:10::1/64"; "" = default
 	CertID            string   `yaml:"cert_id" json:"cert_id"`                                           // mschapv2: a CA the server cert is signed from, or a server cert
 	PSK               string   `yaml:"psk" json:"psk"`                                                   // pre-shared key (psk mode)
 	LocalID           string   `yaml:"local_id" json:"local_id"`                                         // server identity, default = node ID
@@ -579,14 +579,9 @@ func (a *App) StartIKEv2(cfg IKEv2Config) error {
 	if err != nil {
 		return vpnErr("ikev2", err)
 	}
-	cidr6 := ""
-	var gw6 netip.Addr
-	pool6 := strings.TrimSpace(cfg.Pool6)
-	if pool6 != "" {
-		cidr6, gw6, err = vpnPool6(pool6, "")
-		if err != nil {
-			return vpnErr("ikev2", err)
-		}
+	cidr6, gw6, err := vpnPool6(cfg.Pool6, DefaultIKEv2Pool6)
+	if err != nil {
+		return vpnErr("ikev2", err)
 	}
 	localID := a.ikev2LocalID(cfg)
 	sc := ikev2.ServerConfig{
@@ -637,11 +632,7 @@ func (a *App) StartIKEv2(cfg IKEv2Config) error {
 		}
 		return a.userRoute(id, "ikev2")
 	}
-	gateways := []netip.Addr{gw}
-	if gw6.IsValid() {
-		gateways = append(gateways, gw6)
-	}
-	err = a.startVPN("ikev2", gateways, cfg.mtuVal(), resolve, func(n *vpnNet) (vpnServer, error) {
+	err = a.startVPN("ikev2", []netip.Addr{gw, gw6}, cfg.mtuVal(), resolve, func(n *vpnNet) (vpnServer, error) {
 		sc.Device = n.device()
 		sc.ListenPacket = a.vpnMuxFor().Listen(vpnmux.IKEv2)
 		sc.OnSession = n.session

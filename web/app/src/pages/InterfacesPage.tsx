@@ -59,7 +59,7 @@ export default function InterfacesPage() {
   const hiddenCount = all.filter(isHiddenIface).length;
   // Visible set: NICs and sub-interfaces; the rest only on request.
   const list = showHidden ? all : all.filter((x) => !isHiddenIface(x));
-  const egress: Egress = data?.egress || { mode: 'system', ipv4: '', ipv6: '' };
+  const egress: Egress = data?.egress || { ipv4: '', ipv6: '' };
   // the punch interface is shown only while this node accepts punches
   const punchIface = data?.punch_enabled ? (data.punch || '').split('/')[0] : null;
 
@@ -98,7 +98,7 @@ export default function InterfacesPage() {
       setEgressBusy(false);
     }
   };
-  const switchEgress = (fam: IfaceFamilyKey, name: string) => putEgress({ mode: 'pinned', ...egress, [fam]: name });
+  const switchEgress = (fam: IfaceFamilyKey, name: string) => putEgress({ ...egress, [fam]: name });
   // interfaces other nodes may choose as their exit interface
   const peerEgress = new Set(data?.peer_egress || []);
   const putPeerEgress = async (name: string, enabled: boolean) => {
@@ -132,7 +132,7 @@ export default function InterfacesPage() {
       confirmText: t('app.confirm'),
       cancelText: t('app.cancel'),
     });
-    if (ok) putEgress({ mode: 'pinned', ...egress, [fam]: '' });
+    if (ok) putEgress({ ...egress, [fam]: '' });
   };
 
   // Why a selected egress is unhealthy ('' = healthy).

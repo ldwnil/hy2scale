@@ -75,13 +75,10 @@ func DefaultIKEProposals() []payload.Proposal {
 			Protocol: payload.ProtoIKE,
 			Transforms: []payload.Transform{
 				{Type: payload.TransformENCR, ID: payload.ENCR_AES_CBC, KeyLen: 256},
-				{Type: payload.TransformENCR, ID: payload.ENCR_AES_CBC, KeyLen: 128},
 				{Type: payload.TransformPRF, ID: payload.PRF_HMAC_SHA2_256},
 				{Type: payload.TransformPRF, ID: payload.PRF_HMAC_SHA2_384},
 				{Type: payload.TransformPRF, ID: payload.PRF_HMAC_SHA2_512},
-				{Type: payload.TransformPRF, ID: payload.PRF_HMAC_SHA1},
 				{Type: payload.TransformINTEG, ID: payload.AUTH_HMAC_SHA2_256_128},
-				{Type: payload.TransformINTEG, ID: payload.AUTH_HMAC_SHA1_96},
 				{Type: payload.TransformDH, ID: payload.DH_CURVE25519},
 				{Type: payload.TransformDH, ID: payload.DH_ECP_256},
 				{Type: payload.TransformDH, ID: payload.DH_ECP_384},
@@ -119,9 +116,7 @@ func DefaultESPProposals(spi []byte) []payload.Proposal {
 			SPI:      spi,
 			Transforms: []payload.Transform{
 				{Type: payload.TransformENCR, ID: payload.ENCR_AES_CBC, KeyLen: 256},
-				{Type: payload.TransformENCR, ID: payload.ENCR_AES_CBC, KeyLen: 128},
 				{Type: payload.TransformINTEG, ID: payload.AUTH_HMAC_SHA2_256_128},
-				{Type: payload.TransformINTEG, ID: payload.AUTH_HMAC_SHA1_96},
 				{Type: payload.TransformESN, ID: payload.ESN_NONE},
 			},
 		},

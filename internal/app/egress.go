@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
+	"time"
 
 	"github.com/FrankoonG/hy2scale/core/audit"
 	"github.com/FrankoonG/hy2scale/core/iface"
@@ -19,9 +21,7 @@ func (a *App) dialDirect(ctx context.Context, network, addr string) (net.Conn, e
 	if c, ok, err := a.answerExitDNS(ctx, network, addr); ok {
 		return c, err
 	}
-	capture := a.PolicyCaptureStatus()
-	mark := capture.Local.Active || capture.Forward.Active
-	c, err := a.ifaces.DialWithSystemMark(ctx, network, addr, mark)
+	c, err := a.ifaces.Dial(ctx, network, addr)
 	if af := audit.FromContext(ctx); af != nil {
 		switch {
 		case err == nil:
@@ -49,28 +49,12 @@ func (a *App) refreshEgress() { a.ifaces.SetEgress(a.store.Get().Egress) }
 
 // SetEgress selects the egress interfaces ("" = family not provided).
 func (a *App) SetEgress(e EgressConfig) error {
-	if e.Mode == "" {
-		e.Mode = "system"
-		e.IPv4 = ""
-		e.IPv6 = ""
-	}
-	switch e.Mode {
-	case "system":
-		e.IPv4 = ""
-		e.IPv6 = ""
-	case "pinned":
-	default:
-		return fmt.Errorf("unknown egress mode %q", e.Mode)
-	}
 	view := a.ifaces.View()
 	usable := map[string]IfaceView{}
 	for _, v := range view.Interfaces {
 		usable[v.Name] = v
 	}
 	for fam, name := range map[string]string{"ipv4": e.IPv4, "ipv6": e.IPv6} {
-		if e.Mode == "system" {
-			break
-		}
 		if name == "" {
 			continue
 		}
@@ -88,22 +72,34 @@ func (a *App) SetEgress(e EgressConfig) error {
 	return nil
 }
 
-// initEgress migrates a config with no selection to system routing. There is
-// deliberately no interface probe or persisted NIC choice: new installations
-// and route changes must follow the kernel's current network namespace.
+// initEgress fixes the first selection: the interfaces the system routes
+// the internet through. Until IPv4 has a route the selection stays unset
+// (the system routes, as before), so a node booting before its network is
+// up is not locked out; IPv6 (often configured seconds later by SLAAC) gets
+// up to 90 s more before it is recorded as not provided.
 func (a *App) initEgress(ctx context.Context) {
-	if ctx.Err() != nil {
-		return
-	}
-	a.store.Update(func(c *Config) {
-		if c.Egress == nil {
-			c.Egress = &EgressConfig{Mode: "system"}
-		} else if c.Egress.Mode == "" {
-			// Upgrade pre-mode egress values. They represented an
-			// automatically inferred NIC, not an explicit administrator choice.
-			c.Egress = &EgressConfig{Mode: "system"}
+	start := time.Now()
+	for {
+		if a.store.Get().Egress != nil {
+			return
 		}
-	})
-	a.refreshEgress()
-	a.ifaces.pub.KickAll()
+		v4, v6 := iface.DefaultRouteIface(4), iface.DefaultRouteIface(6)
+		if v4 != "" && (v6 != "" || time.Since(start) > 90*time.Second) {
+			e := EgressConfig{IPv4: v4, IPv6: v6}
+			a.store.Update(func(c *Config) {
+				if c.Egress == nil {
+					c.Egress = &e
+				}
+			})
+			log.Printf("[egress] IPv4 via %s, IPv6 via %q", e.IPv4, e.IPv6)
+			a.refreshEgress()
+			a.ifaces.pub.KickAll()
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
 }

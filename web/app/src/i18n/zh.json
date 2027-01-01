@@ -488,8 +488,6 @@
   "ikev2.poolRequired": "地址池为必填项",
   "ikev2.certRequired": "MSCHAPv2 模式需要证书",
   "ikev2.pskRequired": "预共享密钥为必填项",
-  "ikev2.ipv6": "分配本地 IPv6",
-  "ikev2.pool6Required": "启用 IPv6 时需要填写 IPv6 地址池",
   "ikev2.pool6": "IPv6 地址池 (CIDR)",
   "l2tp.poolPskRequired": "地址池和预共享密钥为必填项",
   "proxies.openvpn": "OpenVPN",
